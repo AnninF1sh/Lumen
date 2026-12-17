@@ -56,6 +56,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _imagePreviewWindowActive;
     private long _lastImagePreviewRenderTicks;
     private int _imageRenderWakeupScheduled;
+    private MonitorViewModel? _previewLutMonitor;
+    private long _previewLutRevision = -1;
+    private bool _previewLutFloatSlot;
+    private float[]? _previewLutCache;
     private bool _initialized;
     private volatile bool _disposed;
     private bool _checkingEngine;
@@ -737,8 +741,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var image = _comparisonImage;
         if (_previewPaneMode != PreviewPaneMode.ImageComparison || image is null) return;
         var monitor = _selectedMonitor;
-        var lut = monitor?.SdrLut;
-        if (lut is null) return;
+        if (monitor is null) return;
 
         // A slider drag can produce many revisions per second. The preview is
         // illustrative and expensive, so render at most about 12 frames/s and
@@ -762,6 +765,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
         _lastImagePreviewRenderTicks = now;
+        var revision = monitor.Revision;
+        var lut = GetComparisonPreviewLut(monitor, revision);
 
         byte[] filtered;
         try
@@ -779,10 +784,34 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             // Ignore a late result if the user has replaced the image or moved
             // to another monitor/revision in the meantime.
             if (!ReferenceEquals(_comparisonImage, image)) return;
-            if (!ReferenceEquals(_selectedMonitor?.SdrLut, lut)) return;
+            if (!ReferenceEquals(_selectedMonitor, monitor)) return;
+            if (monitor.Revision != revision) return;
             _comparisonFilteredImage = bitmap;
             OnPropertyChanged(nameof(ComparisonFilteredImage));
         }));
+    }
+
+    /// <summary>
+    /// Builds the software preview through the SDR flavor, but with the active
+    /// monitor's white-point slot. WCG/HDR outputs keep their calibration in
+    /// the FP16/floating slot, so using SdrLut alone would ignore white-point
+    /// edits on those displays even though style parameters still changed.
+    /// </summary>
+    private float[] GetComparisonPreviewLut(MonitorViewModel monitor, long revision)
+    {
+        var floatSlot = monitor.Info.UsesFloatPipeline;
+        if (_previewLutCache is not null && ReferenceEquals(_previewLutMonitor, monitor) &&
+            _previewLutRevision == revision && _previewLutFloatSlot == floatSlot)
+        {
+            return _previewLutCache;
+        }
+        var whitePoint = (floatSlot ? monitor.HdrWhitePoint : monitor.SdrWhitePoint).Clone();
+        var lut = GradingEngine.BuildLut(monitor.Params.Clone(), LutFlavor.Sdr, whitePoint);
+        _previewLutMonitor = monitor;
+        _previewLutRevision = revision;
+        _previewLutFloatSlot = floatSlot;
+        _previewLutCache = lut;
+        return lut;
     }
 
     private void PublishCurrent()
