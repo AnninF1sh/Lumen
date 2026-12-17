@@ -1,0 +1,42 @@
+<Window x:Class="Lumen.App.WhitePointCardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Lumen.App.Controls"
+        Title="白点目视色卡 · Lumen"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual" Background="#090A0D"
+        Foreground="{StaticResource TextPrimary}" FontFamily="{StaticResource UiFont}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Loaded="Window_Loaded" KeyDown="Window_KeyDown">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="58" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Background="#15171B" BorderBrush="#292C33" BorderThickness="0,0,0,1">
+            <Grid Margin="22,0,14,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="7" Height="7" Fill="{StaticResource Accent}" VerticalAlignment="Center" Margin="0,0,9,0" />
+                    <TextBlock Text="白点目视色卡" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding DisplayName}" FontSize="14" Foreground="{StaticResource TextSecondary}"
+                               Margin="15,1,0,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding OutputLabel}" FontSize="12" Foreground="{StaticResource TextMuted}"
+                               Margin="12,1,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12.5"
+                           Foreground="{StaticResource TextSecondary}"
+                           Text="← → 调整 Δu′   ·   ↑ ↓ 调整 Δv′   ·   Shift 加速   ·   R 重置   ·   Esc 返回" />
+
+                <Button HorizontalAlignment="Right" VerticalAlignment="Center" Padding="12,5"
+                        Style="{StaticResource GhostButtonStyle}" Content="关闭  Esc"
+                        Click="Close_Click" AutomationProperties.Name="关闭白点目视色卡" />
+            </Grid>
+        </Border>
+
+        <controls:AspectRatioHost Grid.Row="1" AspectRatio="1.77777777777778" Margin="20,14,20,18">
+            <controls:WhitePointChart />
+        </controls:AspectRatioHost>
+    </Grid>
+</Window>

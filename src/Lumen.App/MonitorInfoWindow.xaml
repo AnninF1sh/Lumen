@@ -1,0 +1,357 @@
+<Window x:Class="Lumen.App.MonitorInfoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="显示器信息 · Lumen"
+        Width="940" Height="700" MinWidth="820" MinHeight="560"
+        WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource WindowBg}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="{StaticResource UiFont}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Loaded="Window_Loaded" KeyDown="Window_KeyDown" Closing="Window_Closing">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0"
+                            CornerRadius="0" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="InfoMonitorItemStyle" TargetType="{x:Type ListBoxItem}">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,7" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <ContentPresenter />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="InfoLabelStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="InfoValueStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="InfoSectionStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="#1B1D21" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSoft}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="16,14,16,10" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+
+        <Style x:Key="InfoSectionTitleStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="{StaticResource WindowBg}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar: drag uses WindowChrome's caption area. -->
+        <Grid Background="{StaticResource TopBarBg}">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                <Border Width="24" Height="24" CornerRadius="6" Background="#26384F">
+                    <TextBlock Text="ⓘ" FontSize="15" FontWeight="SemiBold" Foreground="#9FC8FF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="显示器信息" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="面板 · 显示模式 · Lumen 状态" FontSize="11.5"
+                           Foreground="{StaticResource TextMuted}" Margin="12,1,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <Button HorizontalAlignment="Right" Style="{StaticResource TitleBarCloseButtonStyle}"
+                    Click="Close_Click" AutomationProperties.Name="关闭显示器信息"
+                    shell:WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="关闭">
+                <Path Width="10" Height="10" Data="M0,0 L10,10 M10,0 L0,10"
+                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="20,18,20,18">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="244" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Displays. This list shares the main view model's selection. -->
+            <Border Grid.Column="0" Background="#14161A" BorderBrush="{StaticResource BorderSoft}"
+                    BorderThickness="1" CornerRadius="12" Padding="12,14,12,10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="2,0,2,12">
+                        <TextBlock Text="显示器" Style="{StaticResource PanelCaptionStyle}" />
+                        <TextBlock Text="选择一块屏查看详情；同时会切换主界面的当前调整对象。"
+                                   FontSize="11" Foreground="{StaticResource TextMuted}" Margin="0,6,0,0"
+                                   TextWrapping="Wrap" LineHeight="16" />
+                    </StackPanel>
+                    <ListBox x:Name="MonitorList" ItemsSource="{Binding Monitors}"
+                             SelectedItem="{Binding SelectedMonitor, Mode=TwoWay}"
+                             Background="Transparent" BorderThickness="0" Padding="0"
+                             ItemContainerStyle="{StaticResource InfoMonitorItemStyle}"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="显示器列表">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="InfoCard" CornerRadius="9" Padding="10"
+                                        Background="{StaticResource CardBg}" BorderBrush="Transparent"
+                                        BorderThickness="1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="36" Height="36" CornerRadius="8" Background="#252930"
+                                                Margin="0,0,10,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding MonitorBadge}" FontSize="12" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextSecondary}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding ListModeSummary}" FontSize="10.8"
+                                                       Foreground="{StaticResource TextMuted}" Margin="0,3,0,0"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                        <Setter TargetName="InfoCard" Property="Background" Value="{StaticResource CardHoverBg}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                        <Setter TargetName="InfoCard" Property="Background" Value="#232A35" />
+                                        <Setter TargetName="InfoCard" Property="BorderBrush" Value="#3B5170" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Details for the selected display. -->
+            <Border Grid.Column="2" Background="{StaticResource CardBg}" BorderBrush="{StaticResource BorderSoft}"
+                    BorderThickness="1" CornerRadius="12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="18,16,18,16" DataContext="{Binding SelectedMonitor}">
+                        <Grid Margin="2,0,2,14">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding DisplayName}" FontFamily="{StaticResource DisplayFont}"
+                                               FontSize="25" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Border CornerRadius="5" Background="#2B3442" Padding="6,2" Margin="10,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding IsPrimary, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="主屏" FontSize="10" Foreground="#9FC8FF" />
+                                    </Border>
+                                    <Border CornerRadius="5" Background="#3A2E22" Padding="6,2" Margin="6,0,0,0"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding IsHdr, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="HDR" FontSize="10" FontWeight="SemiBold" Foreground="#FFC889" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Text="{Binding IndexText, StringFormat={}{0} · 当前 Lumen 调整对象}"
+                                           FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="2,5,0,0" />
+                            </StackPanel>
+                            <Button x:Name="CopyButton" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                    Style="{StaticResource GhostButtonStyle}" Content="复制信息"
+                                    Click="CopyInfo_Click" Padding="11,5" FontSize="11.5"
+                                    AutomationProperties.Name="复制显示器信息"
+                                    ToolTip="把当前选中显示器的信息复制到剪贴板" />
+                        </Grid>
+
+                        <Border Background="#352B22" BorderBrush="#5A4530" BorderThickness="1" CornerRadius="8"
+                                Padding="10,7" Margin="0,0,0,12">
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Hardware.IsAvailable}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock FontSize="11.5" Foreground="#F0C9A1" TextWrapping="Wrap">
+                                <Run Text="EDID 硬件信息不可用：" />
+                                <Run Text="{Binding Hardware.Error, Mode=OneWay}" />
+                            </TextBlock>
+                        </Border>
+
+                        <Border Style="{StaticResource InfoSectionStyle}">
+                            <StackPanel>
+                                <TextBlock Text="面板与接口  ·  EDID" Style="{StaticResource InfoSectionTitleStyle}" />
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="制造商" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hardware.ManufacturerText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="型号 / 产品代码" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hardware.ModelText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="序列号" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hardware.SerialText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="生产日期" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hardware.ManufactureDateText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="物理尺寸" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hardware.SizeText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="接口 / 色深" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hardware.InterfaceText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="EDID 版本" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Hardware.EdidVersionText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource InfoSectionStyle}">
+                            <StackPanel>
+                                <TextBlock Text="当前显示模式  ·  系统" Style="{StaticResource InfoSectionTitleStyle}" />
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="当前分辨率" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding ResolutionText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="刷新率" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding RefreshRateText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="桌面位置" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding DesktopPositionText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="高级颜色模式" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding AdvancedColorModeText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="HDR 支持" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding HdrSupportText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="HDR 状态" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding HdrStateText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="WCG 广色域" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding WideColorStateText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="主显示器" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding PrimaryText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="活动输出模式" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding OutputLabel}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="GDI 设备名" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding GdiNameText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="设备接口路径" Style="{StaticResource InfoLabelStyle}" VerticalAlignment="Top" Margin="0,1,0,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding DevicePathText}" Style="{StaticResource InfoValueStyle}"
+                                               FontFamily="Cascadia Mono, Consolas" FontSize="11" LineHeight="16" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource InfoSectionStyle}" Margin="0,0,0,4">
+                            <StackPanel>
+                                <TextBlock Text="Lumen 输出与校准" Style="{StaticResource InfoSectionTitleStyle}" />
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="本屏滤镜" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding FilterStateText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="当前预设" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding ActivePresetName}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="风格色温 / 色调" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding TempTintText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="白点目标" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding WhitePointTargetText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="白点校准状态" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding WhitePointStatus}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="保护彩色" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding WhitePointProtectionText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="峰值余量" Style="{StaticResource InfoLabelStyle}" />
+                                    <TextBlock Grid.Column="1" Text="{Binding WhitePointPeakText}" Style="{StaticResource InfoValueStyle}" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="面板信息来自显示器 EDID；当前模式来自系统活动显示拓扑；Lumen 状态来自当前内存中的实时设置。"
+                                   FontSize="10.5" Foreground="{StaticResource TextMuted}" Margin="2,0,2,2"
+                                   TextWrapping="Wrap" LineHeight="16" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

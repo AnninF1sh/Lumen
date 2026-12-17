@@ -1,0 +1,28 @@
+# Build output
+**/bin/
+**/obj/
+**/x64/
+**/Debug/
+**/Release/
+dist/
+native/bin/
+*.pdb
+*.user
+*.suo
+.vs/
+
+# Local test output, release staging and transient tooling
+.release-tools/
+.dotnet/
+reports/
+raw/
+*.tmp
+*.log
+*.zip
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
