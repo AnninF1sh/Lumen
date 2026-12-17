@@ -36,6 +36,34 @@ var d65Uv = XyzToUv(d65);
 Check(Distance(d65Uv, (WhitePointCalibration.D65U, WhitePointCalibration.D65V)) < 1e-8,
     $"D65 constants agree with sRGB matrix: {d65Uv}");
 
+// Chromaticity chart coordinates. The chart is labelled in CIE 1931 xy while
+// the calibration controls stay in CIE 1976 u'v'; both must denote one target.
+{
+    var d65Xy = WhitePointCalibration.UvToXy(WhitePointCalibration.D65U, WhitePointCalibration.D65V);
+    Check(Math.Abs(d65Xy.X - 0.3127266) < 2e-7 && Math.Abs(d65Xy.Y - 0.3290232) < 2e-7,
+        $"D65 xy is the standard sRGB white point: ({d65Xy.X:F7}, {d65Xy.Y:F7})");
+    var backUv = WhitePointCalibration.XyToUv(d65Xy.X, d65Xy.Y);
+    Check(Distance(backUv, (WhitePointCalibration.D65U, WhitePointCalibration.D65V)) < 1e-12,
+        "D65 xy → u′v′ round-trip is exact to floating-point precision");
+    foreach (var (du, dv) in new[] { (-0.02, -0.02), (-0.02, 0.02), (0.02, -0.02), (0.02, 0.02), (0.006, -0.004) })
+    {
+        var (x, y) = WhitePointCalibration.UvToXy(WhitePointCalibration.D65U + du,
+            WhitePointCalibration.D65V + dv);
+        var (u, v) = WhitePointCalibration.XyToUv(x, y);
+        Check(Math.Abs(u - (WhitePointCalibration.D65U + du)) < 1e-12 &&
+              Math.Abs(v - (WhitePointCalibration.D65V + dv)) < 1e-12,
+            $"chart round-trip for Δu′={du}, Δv′={dv}");
+    }
+    foreach (var daylight in WhitePointReferenceLibrary.Daylight)
+    {
+        var converted = WhitePointCalibration.XyToUv(daylight.X, daylight.Y);
+        Check(Distance(converted, (daylight.U, daylight.V)) < 1e-12,
+            $"{daylight.Name} lies on the same xy/u′v′ daylight locus");
+        Check(daylight.X is > 0.27 and < 0.36 && daylight.Y is > 0.288 and < 0.376,
+            $"{daylight.Name} is inside the chromaticity chart window");
+    }
+}
+
 // Daylight reference chips on the white-point visual card.
 {
     var refs = WhitePointReferenceLibrary.Daylight;

@@ -42,7 +42,7 @@ if ($LASTEXITCODE -ne 0) { Write-Warning "Could not set High integrity label on 
 
 $docs = Join-Path $dist "docs"
 New-Item -ItemType Directory -Force -Path $docs | Out-Null
-foreach ($image in @("screenshot.png", "screenshot-whitepoint.png", "slider-spectrum.png")) {
+foreach ($image in @("screenshot.png", "screenshot-whitepoint.png", "slider-spectrum.png", "whitepoint-chromaticity.png")) {
     if (Test-Path (Join-Path $root "docs\$image")) {
         Copy-Item (Join-Path $root "docs\$image") (Join-Path $docs $image) -Force
     }

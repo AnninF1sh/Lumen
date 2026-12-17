@@ -23,8 +23,12 @@ internal static class Program
         Render(new WhitePointChart(), 720, 405, Path.Combine(output, "whitepoint-720.png"));
         Render(new WhitePointChart(), 1440, 810, Path.Combine(output, "whitepoint-1440.png"));
 
-        var pad = new WhitePointPad { DeltaU = 0.006, DeltaV = -0.004 };
-        Render(pad, 256, 256, Path.Combine(output, "whitepoint-pad.png"));
+        var chart = new WhitePointChromaticityChart { DeltaU = 0.006, DeltaV = -0.004 };
+        Render(chart, 296, 302, Path.Combine(output, "whitepoint-chromaticity.png"));
+        var defaultChart = new WhitePointChromaticityChart();
+        Render(defaultChart, 296, 302, Path.Combine(output, "whitepoint-chromaticity-d65.png"));
+        var limitChart = new WhitePointChromaticityChart { DeltaU = 0.02, DeltaV = 0.02 };
+        Render(limitChart, 296, 302, Path.Combine(output, "whitepoint-chromaticity-limit.png"));
 
         if (args.Contains("main"))
         {

@@ -65,4 +65,26 @@ public sealed class WhitePointCalibration
         DeltaV = Math.Clamp(DeltaV, MinDeltaV, MaxDeltaV);
         ChromaProtection = Math.Clamp(ChromaProtection, 0, MaxChromaProtection);
     }
+
+    /// <summary>
+    /// Converts CIE 1976 UCS to CIE 1931 xy. The white-point pad starts in
+    /// u'v', while the chromaticity chart presents the same target in the
+    /// conventional x/y coordinates.
+    /// </summary>
+    public static (double X, double Y) UvToXy(double u, double v)
+    {
+        var denominator = 6.0 * u - 16.0 * v + 12.0;
+        if (Math.Abs(denominator) < 1e-12)
+            throw new ArgumentOutOfRangeException(nameof(u), "Chromaticity is at infinity.");
+        return (9.0 * u / denominator, 4.0 * v / denominator);
+    }
+
+    /// <summary>Converts a valid CIE 1931 xy chromaticity to CIE 1976 u′v′.</summary>
+    public static (double U, double V) XyToUv(double x, double y)
+    {
+        var denominator = -2.0 * x + 12.0 * y + 3.0;
+        if (Math.Abs(denominator) < 1e-12)
+            throw new ArgumentOutOfRangeException(nameof(x), "Chromaticity is at infinity.");
+        return (4.0 * x / denominator, 9.0 * y / denominator);
+    }
 }

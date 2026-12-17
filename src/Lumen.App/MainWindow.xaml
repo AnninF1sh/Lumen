@@ -490,37 +490,29 @@
                         <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource BorderSoft}"
                                 BorderThickness="1" CornerRadius="10" Padding="10,10,10,8" Margin="0,0,0,10">
                             <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="128" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <controls:WhitePointPad Width="128" Height="128" VerticalAlignment="Top"
-                                        DeltaU="{Binding SelectedMonitor.WhitePointDeltaU, Mode=TwoWay}"
-                                        DeltaV="{Binding SelectedMonitor.WhitePointDeltaV, Mode=TwoWay}"
-                                        ToolTip="中心为 D65。向画面偏色的反方向拖动圆点；双击或按 Home 复位。横轴 Δu′，纵轴 Δv′（向上为正）。" />
-                                    <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                        <controls:AdjustmentSlider Title="Δu′"
-                                            Value="{Binding SelectedMonitor.WhitePointDeltaU, Mode=TwoWay}"
-                                            Minimum="-0.02" Maximum="0.02" DefaultValue="0"
-                                            DisplayMode="WhitePointDelta" TickFrequency="0.0005"
-                                            SmallChange="0.0005" LargeChange="0.0025"
-                                            TrackBrush="{StaticResource Accent}"
-                                            ToolTip="白点目标在 CIE 1976 u′ 上的偏移。白色偏绿时可尝试正向（洋红侧）；以目视效果为准。" />
-                                        <controls:AdjustmentSlider Title="Δv′"
-                                            Value="{Binding SelectedMonitor.WhitePointDeltaV, Mode=TwoWay}"
-                                            Minimum="-0.02" Maximum="0.02" DefaultValue="0"
-                                            DisplayMode="WhitePointDelta" TickFrequency="0.0005"
-                                            SmallChange="0.0005" LargeChange="0.0025"
-                                            TrackBrush="{StaticResource Accent}"
-                                            ToolTip="白点目标在 CIE 1976 v′ 上的偏移。向上为正向；以目视效果为准。" />
-                                        <Button Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Left"
-                                                Content="重置当前模式" Click="ResetWhitePoint_Click"
-                                                Padding="6,2" FontSize="10.5" Margin="0,-5,0,0"
-                                                AutomationProperties.Name="重置白点平衡"
-                                                ToolTip="把当前显示器、当前 SDR/HDR 模式的白点与保护彩色恢复默认；不影响其他模式或温度/色调" />
-                                    </StackPanel>
-                                </Grid>
+                                <controls:WhitePointChromaticityChart Height="302" HorizontalAlignment="Stretch"
+                                    DeltaU="{Binding SelectedMonitor.WhitePointDeltaU, Mode=TwoWay}"
+                                    DeltaV="{Binding SelectedMonitor.WhitePointDeltaV, Mode=TwoWay}"
+                                    ToolTip="CIE 1931 2° xy 色度图：灰白圆环为 D65，蓝环为 D70，金色虚线是 D55–D75 日光轨迹；黄色三角是可拖动的当前白点目标。虚线框内对应 Δu′/Δv′ ±0.020 可调范围；双击或按 Home 复位。" />
+                                <controls:AdjustmentSlider Title="Δu′" Margin="0,6,0,0"
+                                    Value="{Binding SelectedMonitor.WhitePointDeltaU, Mode=TwoWay}"
+                                    Minimum="-0.02" Maximum="0.02" DefaultValue="0"
+                                    DisplayMode="WhitePointDelta" TickFrequency="0.0005"
+                                    SmallChange="0.0005" LargeChange="0.0025"
+                                    TrackBrush="{StaticResource Accent}"
+                                    ToolTip="白点目标在 CIE 1976 u′ 上的偏移。白色偏绿时可尝试正向（洋红侧）；以目视效果为准。" />
+                                <controls:AdjustmentSlider Title="Δv′"
+                                    Value="{Binding SelectedMonitor.WhitePointDeltaV, Mode=TwoWay}"
+                                    Minimum="-0.02" Maximum="0.02" DefaultValue="0"
+                                    DisplayMode="WhitePointDelta" TickFrequency="0.0005"
+                                    SmallChange="0.0005" LargeChange="0.0025"
+                                    TrackBrush="{StaticResource Accent}"
+                                    ToolTip="白点目标在 CIE 1976 v′ 上的偏移。向上为正向；以目视效果为准。" />
+                                <Button Style="{StaticResource SubtleButtonStyle}" HorizontalAlignment="Left"
+                                        Content="重置当前模式" Click="ResetWhitePoint_Click"
+                                        Padding="6,2" FontSize="10.5" Margin="0,-3,0,0"
+                                        AutomationProperties.Name="重置白点平衡"
+                                        ToolTip="把当前显示器、当前 SDR/HDR 模式的白点与保护彩色恢复默认；不影响其他模式或温度/色调" />
                                 <TextBlock Text="{Binding SelectedMonitor.WhitePointPeakText}" FontSize="10.5"
                                            Foreground="{StaticResource TextMuted}" Margin="2,7,0,0"
                                            TextWrapping="Wrap" />
@@ -679,7 +671,7 @@
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <TextBlock Text="Ctrl+Alt+F 开关滤镜" FontSize="10.5" Foreground="{StaticResource TextMuted}" />
                     <TextBlock Text="   ·   " FontSize="10.5" Foreground="#4B4F57" />
-                    <TextBlock Text="Lumen 2.2.2" FontSize="10.5" Foreground="{StaticResource TextMuted}" />
+                    <TextBlock Text="Lumen 2.3.0" FontSize="10.5" Foreground="{StaticResource TextMuted}" />
                 </StackPanel>
             </Grid>
         </Border>
