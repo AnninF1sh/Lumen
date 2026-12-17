@@ -21,6 +21,11 @@ internal static class Program
         var app = new Lumen.App.App();
         app.InitializeComponent();
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+        if (!VerifySplitOrientation(output))
+        {
+            Console.Error.WriteLine("FAIL: split preview must show the original on the left and the filtered image on the right.");
+            return 2;
+        }
 
         Render(new ColorCheckerChart(), 720, 405, Path.Combine(output, "colorchecker-720.png"));
         Render(new ColorCheckerChart(), 1440, 810, Path.Combine(output, "colorchecker-1440.png"));
@@ -189,6 +194,43 @@ internal static class Program
         Console.WriteLine("image-compare: filtered preview is ready");
         RenderContent(window, Path.Combine(output, "main-image-compare-1380.png"), 1380, 880);
         Console.WriteLine("Image comparison screenshots rendered.");
+    }
+
+    private static bool VerifySplitOrientation(string output)
+    {
+        // Solid red original and solid blue filtered image make a swap obvious
+        // at both the pixel and screenshot level.
+        var original = Lumen.App.Services.ImageComparisonSource.ToBitmapSource(
+            new byte[] { 0, 0, 255, 255 }, 1, 1);
+        var filtered = Lumen.App.Services.ImageComparisonSource.ToBitmapSource(
+            new byte[] { 255, 0, 0, 255 }, 1, 1);
+        var split = new SplitPreview
+        {
+            OriginalImage = original,
+            FilteredImage = filtered,
+            SplitRatio = 0.5,
+        };
+        var root = new Grid { Width = 400, Height = 200, Background = Brushes.Black };
+        root.Children.Add(split);
+        root.Measure(new Size(400, 200));
+        root.Arrange(new Rect(0, 0, 400, 200));
+        root.UpdateLayout();
+        var bitmap = new RenderTargetBitmap(400, 200, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var left = new byte[4];
+        var right = new byte[4];
+        // Stretch=Uniform centres the square 1×1 test sources in the 400×200
+        // host, so sample well inside that centred square on each side of x=200.
+        bitmap.CopyPixels(new Int32Rect(140, 60, 1, 1), left, 4, 0);
+        bitmap.CopyPixels(new Int32Rect(260, 60, 1, 1), right, 4, 0);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using (var stream = File.Create(Path.Combine(output, "split-orientation-red-left-blue-right.png")))
+            encoder.Save(stream);
+        var ok = left[2] > 200 && left[0] < 40 && right[0] > 200 && right[2] < 40;
+        Console.WriteLine($"split orientation: left BGRA=({left[0]},{left[1]},{left[2]},{left[3]}) " +
+                          $"right BGRA=({right[0]},{right[1]},{right[2]},{right[3]}) -> {(ok ? "PASS" : "FAIL")}");
+        return ok;
     }
 
     private static void RenderContent(Window window, string path, int width, int height)

@@ -738,7 +738,7 @@
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <TextBlock Text="Ctrl+Alt+F 开关滤镜" FontSize="10.5" Foreground="{StaticResource TextMuted}" />
                     <TextBlock Text="   ·   " FontSize="10.5" Foreground="#4B4F57" />
-                    <TextBlock Text="Lumen 2.4.0" FontSize="10.5" Foreground="{StaticResource TextMuted}" />
+                    <TextBlock Text="Lumen 2.4.1" FontSize="10.5" Foreground="{StaticResource TextMuted}" />
                 </StackPanel>
             </Grid>
         </Border>

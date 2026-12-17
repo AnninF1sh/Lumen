@@ -35,6 +35,8 @@ public partial class SplitPreview : UserControl
     {
         InitializeComponent();
         Host.SizeChanged += (_, _) => UpdateVisuals();
+        OriginalImageElement.SizeChanged += (_, _) => UpdateVisuals();
+        FilteredImageElement.SizeChanged += (_, _) => UpdateVisuals();
         Loaded += (_, _) => UpdateVisuals();
     }
 
@@ -79,7 +81,19 @@ public partial class SplitPreview : UserControl
             !originalOnly && FilteredImage is not null ? Visibility.Visible : Visibility.Collapsed;
         var ratio = originalOnly ? 0 : Math.Clamp(SplitRatio, 0.02, 0.98);
         var x = width * ratio;
-        FilteredImageElement.Clip = new RectangleGeometry(new Rect(0, 0, x, height));
+        // OriginalImageElement is beneath the filtered image. Reveal the
+        // filtered layer only on the RIGHT of the divider so the left side is
+        // genuinely untouched. A Uniform image can be letterboxed smaller than
+        // Host and centred, and Clip uses the Image's own coordinates; convert
+        // the divider position into that coordinate space rather than clipping
+        // with raw Host coordinates.
+        var origin = FilteredImageElement.TranslatePoint(new Point(0, 0), Host);
+        var elementWidth = FilteredImageElement.ActualWidth;
+        var elementHeight = FilteredImageElement.ActualHeight;
+        var clipLeft = Math.Clamp(x - origin.X, 0, elementWidth);
+        var clipWidth = Math.Max(0, elementWidth - clipLeft);
+        FilteredImageElement.Clip = new RectangleGeometry(
+            new Rect(clipLeft, 0, clipWidth, elementHeight));
         DividerLine.X1 = x;
         DividerLine.X2 = x;
         DividerLine.Y1 = 0;
