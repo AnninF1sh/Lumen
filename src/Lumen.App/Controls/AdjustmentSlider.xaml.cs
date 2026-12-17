@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using Lumen.Core.Grading;
 
 namespace Lumen.App.Controls;
 
@@ -14,8 +13,6 @@ public enum SliderDisplayMode
     Signed,
     Percent,
     Degrees,
-    Kelvin,
-    KelvinOffset,
     DecimalSigned,
     WhitePointDelta,
 }
@@ -139,8 +136,7 @@ public partial class AdjustmentSlider : UserControl
 
     /// <summary>
     /// When true the supplied brush spans the whole track and the thumb moves
-    /// over it (used by the temperature and tint spectrum sliders). Otherwise
-    /// the brush is the filled portion to the left of the thumb.
+    /// over it. Otherwise the brush is the filled portion to the left of the thumb.
     /// </summary>
     public bool FullTrack
     {
@@ -175,8 +171,6 @@ public partial class AdjustmentSlider : UserControl
             SliderDisplayMode.Degrees => v.ToString("+0;-0;0", culture) + "°",
             SliderDisplayMode.DecimalSigned => v.ToString("+0.00;-0.00;0.00", culture),
             SliderDisplayMode.WhitePointDelta => v.ToString("+0.0000;-0.0000;0.0000", culture),
-            SliderDisplayMode.Kelvin => GradingEngine.KelvinFromTemperatureSlider(v).ToString("0", culture) + "K",
-            SliderDisplayMode.KelvinOffset => v.ToString("+0;-0;0", culture) + "K",
             _ => v.ToString("0", culture),
         };
     }

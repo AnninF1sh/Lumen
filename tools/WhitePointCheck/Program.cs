@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Lumen.Core.Grading;
+using Lumen.Core.Rendering;
 using Lumen.Core.Services;
 
 var failures = new List<string>();
@@ -203,13 +204,29 @@ foreach (var (du, dv) in cases)
 // calibration is supplied, and the calibration is independent of the preset
 // snapshot type.
 {
-    var old = new AdjustmentParams { Temperature = 12, Tint = -4, Contrast = 10 };
+    var old = new AdjustmentParams { Exposure = 0.2, Saturation = 8, Contrast = 10 };
     var without = GradingEngine.BuildLut(old, LutFlavor.Sdr);
     var withIdentity = GradingEngine.BuildLut(old, LutFlavor.Sdr, new WhitePointCalibration());
     Check(without.SequenceEqual(withIdentity), "identity calibration leaves the old LUT bit-identical");
     var snapshot = old.Clone();
-    snapshot.Temperature = 0;
-    Check(old.Temperature == 12, "cloning a preset snapshot does not share mutable calibration state");
+    snapshot.Exposure = 0;
+    Check(Math.Abs(old.Exposure - 0.2) < 1e-12, "cloning a preset snapshot does not share mutable calibration state");
+}
+
+// Image comparison preview: the generic rasterizer shares the SDR LUT math
+// with the live pipeline and works for arbitrary dimensions.
+{
+    var source = new byte[] { 10, 80, 200, 255, 240, 200, 80, 255, 120, 120, 120, 255 };
+    var identity = GradingEngine.BuildIdentityLut(LutFlavor.Sdr);
+    var same = ImagePreviewRenderer.Render(source, 3, 1, identity);
+    Check(same.SequenceEqual(source), "image preview with identity LUT preserves BGRA pixels");
+    var exposed = ImagePreviewRenderer.Render(source, 3, 1, GradingEngine.BuildLut(new AdjustmentParams { Exposure = 0.5 }, LutFlavor.Sdr));
+    Check(!exposed.SequenceEqual(source) && exposed[2] > source[2],
+        "image preview applies the grading LUT and preserves channel order");
+    Check(exposed[3] == 255 && exposed[7] == 255 && exposed[11] == 255, "rendered comparison pixels are opaque");
+    var valid = true;
+    try { ImagePreviewRenderer.Render(source, 4, 1, identity); valid = false; } catch (ArgumentException) { }
+    Check(valid, "image preview rejects mismatched buffer dimensions");
 }
 
 // Persistence defaults and round-trip of both SDR/HDR slots.

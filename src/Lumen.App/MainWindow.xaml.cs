@@ -56,7 +56,12 @@ public partial class MainWindow : Window
             _hwndSource?.AddHook(WndProc);
         };
         StateChanged += (_, _) => UpdateWindowStateVisuals();
-        Deactivated += (_, _) => EndCompare();
+        Activated += (_, _) => _vm.SetImagePreviewWindowActive(true);
+        Deactivated += (_, _) =>
+        {
+            EndCompare();
+            _vm.SetImagePreviewWindowActive(false);
+        };
     }
 
     public void ShutdownServices()
@@ -190,9 +195,56 @@ public partial class MainWindow : Window
         _vm.ResetSelectedWhitePoint();
     }
 
-    private void PreviewMode_Click(object sender, RoutedEventArgs e)
+    private void PreviewTab_Click(object sender, RoutedEventArgs e)
     {
-        _vm.TogglePreviewChart();
+        if (ReferenceEquals(sender, ColorCheckerTab))
+            _vm.SetPreviewMode(PreviewPaneMode.ColorChecker);
+        else if (ReferenceEquals(sender, WhitePointPreviewTab))
+            _vm.SetPreviewMode(PreviewPaneMode.WhitePoint);
+        else if (ReferenceEquals(sender, ImageComparisonTab))
+            _vm.SetPreviewMode(PreviewPaneMode.ImageComparison);
+    }
+
+    private async void ChooseComparisonImage_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "选择图片进行对比",
+            Filter = "图片|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|所有文件|*.*",
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        await _vm.LoadComparisonImageAsync(dialog.FileName);
+    }
+
+    private void ClearComparisonImage_Click(object sender, RoutedEventArgs e) => _vm.ClearComparisonImage();
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = TryGetDroppedImage(e.Data, out _) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (!TryGetDroppedImage(e.Data, out var path)) return;
+        e.Handled = true;
+        await _vm.LoadComparisonImageAsync(path);
+    }
+
+    private static bool TryGetDroppedImage(IDataObject data, out string path)
+    {
+        path = "";
+        if (!data.GetDataPresent(DataFormats.FileDrop)) return false;
+        if (data.GetData(DataFormats.FileDrop) is not string[] files) return false;
+        foreach (var file in files)
+        {
+            if (!ImageComparisonSource.IsSupported(file)) continue;
+            path = file;
+            return true;
+        }
+        return false;
     }
 
     private void OpenWhitePointCard_Click(object sender, RoutedEventArgs e)

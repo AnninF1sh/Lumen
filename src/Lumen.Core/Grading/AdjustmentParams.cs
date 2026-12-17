@@ -8,11 +8,6 @@ namespace Lumen.Core.Grading;
 /// </summary>
 public sealed class AdjustmentParams
 {
-    // Temperature is the internal relative slider value (-100..+100). The UI
-    // presents it as a signed Kelvin offset from 6500 K (+warmer, -cooler) via
-    // GradingEngine.TemperatureOffsetKelvinFromSlider.
-    public double Temperature { get; set; }          // -100 cool, +100 warm
-    public double Tint { get; set; }                 // -100 green, +100 magenta
     public double Exposure { get; set; }             // EV, -2..+2
     public double Contrast { get; set; }             // -100..+100
     public double Highlights { get; set; }           // -100..+100
@@ -45,8 +40,6 @@ public sealed class AdjustmentParams
 
     [JsonIgnore]
     public bool IsNeutral =>
-        Math.Abs(Temperature) < 1e-9 &&
-        Math.Abs(Tint) < 1e-9 &&
         Math.Abs(Exposure) < 1e-9 &&
         Math.Abs(Contrast) < 1e-9 &&
         Math.Abs(Highlights) < 1e-9 &&
@@ -68,8 +61,6 @@ public sealed class AdjustmentParams
 
     public void Reset()
     {
-        Temperature = 0;
-        Tint = 0;
         Exposure = 0;
         Contrast = 0;
         Highlights = 0;
@@ -88,8 +79,6 @@ public sealed class AdjustmentParams
 
     public void CopyFrom(AdjustmentParams other)
     {
-        Temperature = other.Temperature;
-        Tint = other.Tint;
         Exposure = other.Exposure;
         Contrast = other.Contrast;
         Highlights = other.Highlights;
@@ -108,8 +97,6 @@ public sealed class AdjustmentParams
 
     public void Clamp()
     {
-        Temperature = Math.Clamp(Temperature, -100, 100);
-        Tint = Math.Clamp(Tint, -100, 100);
         Exposure = Math.Clamp(Exposure, -2, 2);
         Contrast = Math.Clamp(Contrast, -100, 100);
         Highlights = Math.Clamp(Highlights, -100, 100);

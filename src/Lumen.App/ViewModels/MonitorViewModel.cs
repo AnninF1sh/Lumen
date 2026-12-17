@@ -14,9 +14,8 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
 {
     private static readonly string[] ParameterPropertyNames =
     {
-        nameof(Temperature), nameof(TemperatureOffsetK), nameof(Tint), nameof(Exposure), nameof(Contrast),
-        nameof(Highlights), nameof(Shadows), nameof(Whites), nameof(Blacks), nameof(Hue),
-        nameof(Saturation), nameof(TempTintText),
+        nameof(Exposure), nameof(Contrast), nameof(Highlights), nameof(Shadows), nameof(Whites),
+        nameof(Blacks), nameof(Hue), nameof(Saturation),
     };
 
     private readonly Action<MonitorViewModel> _paramsChanged;
@@ -134,8 +133,6 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
     public string FilterStateText => Enabled ? "已启用" : "已暂停";
     public string GdiNameText => string.IsNullOrWhiteSpace(_info.GdiName) ? "未报告" : _info.GdiName;
     public string DevicePathText => string.IsNullOrWhiteSpace(_info.DevicePath) ? "未报告" : _info.DevicePath;
-    public string TempTintText =>
-        $"色温 {GradingEngine.TemperatureOffsetKelvinFromSlider(Params.Temperature):+0;-0;0} K · 色调 {Params.Tint:+0;-0;0}";
     public string WhitePointTargetText =>
         $"Δu′ {CurrentWhitePoint.DeltaU:+0.0000;-0.0000;0.0000} · Δv′ {CurrentWhitePoint.DeltaV:+0.0000;-0.0000;0.0000}";
     public string WhitePointProtectionText => $"{CurrentWhitePoint.ChromaProtection:0}%";
@@ -264,50 +261,6 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
     }
 
     public override string ToString() => DisplayName;
-
-    public double Temperature
-    {
-        get => Params.Temperature;
-        set
-        {
-            SetParam(Params.Temperature, value, v => Params.Temperature = v);
-            OnPropertyChanged(nameof(TemperatureOffsetK));
-            OnPropertyChanged(nameof(TempTintText));
-        }
-    }
-
-    /// <summary>
-    /// Temperature as a signed Kelvin offset from the 6500 K neutral point:
-    /// positive is warmer, negative is cooler, and 0 K means no temperature
-    /// adjustment at all.
-    /// </summary>
-    public double TemperatureOffsetK
-    {
-        get => Math.Round(GradingEngine.TemperatureOffsetKelvinFromSlider(Params.Temperature),
-            MidpointRounding.AwayFromZero);
-        set
-        {
-            var internalValue = GradingEngine.TemperatureSliderFromOffsetKelvin(value);
-            if (Math.Abs(Params.Temperature - internalValue) < 1e-9) return;
-            Params.Temperature = internalValue;
-            Interlocked.Increment(ref _revision);
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(Temperature));
-            OnPropertyChanged(nameof(TempTintText));
-            ActivePresetName = MatchPresetName(Params);
-            _paramsChanged(this);
-        }
-    }
-
-    public double Tint
-    {
-        get => Params.Tint;
-        set
-        {
-            SetParam(Params.Tint, value, v => Params.Tint = v);
-            OnPropertyChanged(nameof(TempTintText));
-        }
-    }
 
     public double Exposure
     {
@@ -462,9 +415,7 @@ public sealed class MonitorViewModel : INotifyPropertyChanged
     private static bool ParamsEqual(AdjustmentParams a, AdjustmentParams b)
     {
         const double eps = 1e-6;
-        return Math.Abs(a.Temperature - b.Temperature) < eps &&
-               Math.Abs(a.Tint - b.Tint) < eps &&
-               Math.Abs(a.Exposure - b.Exposure) < eps &&
+        return Math.Abs(a.Exposure - b.Exposure) < eps &&
                Math.Abs(a.Contrast - b.Contrast) < eps &&
                Math.Abs(a.Highlights - b.Highlights) < eps &&
                Math.Abs(a.Shadows - b.Shadows) < eps &&

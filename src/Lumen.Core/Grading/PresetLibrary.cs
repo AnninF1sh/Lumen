@@ -37,38 +37,43 @@ public static class PresetLibrary
         {
             Id = "warm-sun",
             Name = "暖阳",
-            Description = "柔和、偏金色的暖调",
+            Description = "橙黄更饱满；中性白不移动",
             SwatchStart = "#F7C47C",
             SwatchEnd = "#C95F30",
             Params = new AdjustmentParams
             {
-                Temperature = 35, Tint = 3, Exposure = 0.08, Contrast = 8, Saturation = 6,
-                ColorAxisSaturation = ChannelSaturation(red: 6, blue: -4),
+                Exposure = 0.08, Contrast = 8, Saturation = 6,
+                ColorAxisSaturation = AxisValues((ColorAxes.RedIndex, 8), (ColorAxes.OrangeIndex, 12),
+                    (ColorAxes.YellowIndex, 10), (ColorAxes.BlueIndex, -5)),
+                ColorAxisBrightness = AxisValues((ColorAxes.OrangeIndex, 6), (ColorAxes.YellowIndex, 4)),
             },
         },
         new()
         {
             Id = "cool",
             Name = "冷调",
-            Description = "清冷、通透的蓝调",
+            Description = "青蓝更清透，暖色收敛；中性白保持不动",
             SwatchStart = "#8FD0FF",
             SwatchEnd = "#2C578F",
             Params = new AdjustmentParams
             {
-                Temperature = -34, Tint = -2, Exposure = 0.04, Contrast = 10, Saturation = -4,
-                ColorAxisSaturation = ChannelSaturation(blue: 8),
+                Exposure = 0.04, Contrast = 10, Saturation = -4,
+                ColorAxisSaturation = AxisValues((ColorAxes.CyanIndex, 10), (ColorAxes.SkyBlueIndex, 14),
+                    (ColorAxes.BlueIndex, 12), (ColorAxes.OrangeIndex, -8), (ColorAxes.YellowIndex, -6)),
+                ColorAxisBrightness = AxisValues((ColorAxes.CyanIndex, 3), (ColorAxes.SkyBlueIndex, 3),
+                    (ColorAxes.BlueIndex, 2)),
             },
         },
         new()
         {
             Id = "cinema",
             Name = "电影",
-            Description = "高反差、青橙交织",
+            Description = "高反差、收敛的青蓝电影感",
             SwatchStart = "#4CB4B0",
             SwatchEnd = "#D87B3F",
             Params = new AdjustmentParams
             {
-                Temperature = -8, Tint = 4, Exposure = -0.05, Contrast = 22, Saturation = -12, Hue = -5,
+                Exposure = -0.05, Contrast = 22, Saturation = -12, Hue = -5,
                 ColorAxisSaturation = ChannelSaturation(red: -6, blue: 10),
             },
         },
@@ -81,8 +86,10 @@ public static class PresetLibrary
             SwatchEnd = "#6F5140",
             Params = new AdjustmentParams
             {
-                Temperature = 18, Tint = -7, Exposure = 0.04, Contrast = 10, Saturation = -14, Hue = 2,
-                ColorAxisSaturation = ChannelSaturation(red: 10, blue: -8),
+                Exposure = 0.04, Contrast = 10, Saturation = -14, Hue = 2,
+                ColorAxisSaturation = AxisValues((ColorAxes.RedIndex, 8), (ColorAxes.OrangeIndex, 10),
+                    (ColorAxes.YellowIndex, 3), (ColorAxes.BlueIndex, -8)),
+                ColorAxisBrightness = AxisValues((ColorAxes.OrangeIndex, 5), (ColorAxes.YellowIndex, 4)),
             },
         },
         new()
@@ -94,7 +101,7 @@ public static class PresetLibrary
             SwatchEnd = "#FFB13E",
             Params = new AdjustmentParams
             {
-                Temperature = 2, Exposure = 0.05, Contrast = 12, Saturation = 28,
+                Exposure = 0.05, Contrast = 12, Saturation = 28,
             },
         },
         new()
@@ -106,20 +113,20 @@ public static class PresetLibrary
             SwatchEnd = "#6BA7CC",
             Params = new AdjustmentParams
             {
-                Temperature = -8, Exposure = 0.25, Contrast = -8, Saturation = 8,
+                Exposure = 0.25, Contrast = -8, Saturation = 8,
                 ColorAxisSaturation = ChannelSaturation(blue: 4),
             },
         },
         new()
         {
             Id = "night",
-            Name = "夜间护眼",
-            Description = "降低蓝光与整体亮度",
-            SwatchStart = "#FFB46B",
-            SwatchEnd = "#7F422A",
+            Name = "夜间柔光",
+            Description = "压低亮度与对比，降低刺眼感",
+            SwatchStart = "#B7B1D8",
+            SwatchEnd = "#4D476B",
             Params = new AdjustmentParams
             {
-                Temperature = 78, Tint = 2, Exposure = -0.18, Contrast = -4, Saturation = -10,
+                Exposure = -0.18, Contrast = -4, Saturation = -10,
             },
         },
         new()
@@ -142,6 +149,13 @@ public static class PresetLibrary
         values[ColorAxes.RedIndex] = red;
         values[ColorAxes.GreenIndex] = green;
         values[ColorAxes.BlueIndex] = blue;
+        return values;
+    }
+
+    private static double[] AxisValues(params (int Index, double Value)[] entries)
+    {
+        var values = new double[ColorAxes.Count];
+        foreach (var (index, value) in entries) values[index] = value;
         return values;
     }
 }

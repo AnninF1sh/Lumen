@@ -107,7 +107,6 @@ public partial class MonitorInfoWindow : Window
         text.AppendLine("Lumen 输出与校准");
         text.AppendLine($"本屏滤镜：{m.FilterStateText}");
         text.AppendLine($"当前预设：{m.ActivePresetName}");
-        text.AppendLine($"风格色温 / 色调：{m.TempTintText}");
         text.AppendLine($"白点目标：{m.WhitePointTargetText}");
         text.AppendLine($"白点校准状态：{m.WhitePointStatus}");
         text.AppendLine($"保护彩色：{m.WhitePointProtectionText}");

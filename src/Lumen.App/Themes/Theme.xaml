@@ -271,7 +271,7 @@
     </Style>
 
     <!-- Slider used inside AdjustmentSlider -->
-    <!-- Full-spectrum slider used by creative colour temperature and tint.
+<!-- Full-spectrum gradient track style for optional colour controls.
          The gradient spans the entire hit track; the thumb travels on top. -->
     <ControlTemplate x:Key="LumenSpectrumSliderTemplate" TargetType="{x:Type Slider}">
         <Grid Background="Transparent" Height="22" VerticalAlignment="Center">

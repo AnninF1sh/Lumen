@@ -5,7 +5,7 @@ namespace Lumen.Core.Grading;
 /// <summary>
 /// Per-display calibration that moves the neutral (white) axis away from D65 in
 /// CIE 1976 u'v'. It is deliberately stored outside AdjustmentParams so that
-/// creative presets, temperature and tint never overwrite display calibration.
+/// creative presets and grading looks never overwrite display calibration.
 /// </summary>
 public sealed class WhitePointCalibration
 {

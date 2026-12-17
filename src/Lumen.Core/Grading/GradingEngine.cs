@@ -21,9 +21,6 @@ public static class GradingEngine
     public const int LutSize = 33;
     public const int LutFloatsPerSlot = LutSize * LutSize * LutSize * 4;
     private const double Pivot = 0.18;
-    private const double RefKelvin = 6500.0;
-    private const double MinKelvin = 3500.0;
-    private const double MaxKelvin = 10000.0;
 
     private static float[]? _identitySdr;
     private static float[]? _identityHdr;
@@ -75,47 +72,6 @@ public static class GradingEngine
         { 0.387526543236, 0.621447441931, -0.008973985168 },
         { -0.015841498849, -0.034122938029, 1.049964436878 },
     };
-
-    public static int KelvinFromTemperatureSlider(double slider)
-    {
-        slider = Math.Clamp(slider, -100, 100);
-        var baseMired = 1e6 / RefKelvin;
-        double mired;
-        if (slider >= 0)
-        {
-            // Warmer = lower colour temperature.
-            mired = baseMired + slider / 100.0 * (1e6 / MinKelvin - baseMired);
-        }
-        else
-        {
-            mired = baseMired + slider / 100.0 * (baseMired - 1e6 / MaxKelvin);
-        }
-        return (int)Math.Round(1e6 / mired);
-    }
-
-    public static double TemperatureSliderFromKelvin(double kelvin)
-    {
-        kelvin = Math.Clamp(kelvin, MinKelvin, MaxKelvin);
-        var baseMired = 1e6 / RefKelvin;
-        var mired = 1e6 / kelvin;
-        if (mired >= baseMired)
-        {
-            return (mired - baseMired) / (1e6 / MinKelvin - baseMired) * 100.0;
-        }
-        return (mired - baseMired) / (baseMired - 1e6 / MaxKelvin) * 100.0;
-    }
-
-    /// <summary>
-    /// UI-facing temperature offset in Kelvin relative to the 6500 K neutral
-    /// point. Positive values are warmer (a lower physical colour temperature),
-    /// matching the direction of the Lightroom temperature slider. The usable
-    /// range is -3500 K (cool, 10,000 K physical) to +3000 K (warm, 3500 K).
-    /// </summary>
-    public static double TemperatureOffsetKelvinFromSlider(double slider) =>
-        RefKelvin - KelvinFromTemperatureSlider(slider);
-
-    public static double TemperatureSliderFromOffsetKelvin(double offsetKelvin) =>
-        TemperatureSliderFromKelvin(RefKelvin - offsetKelvin);
 
     public static float[] BuildLut(AdjustmentParams p, LutFlavor flavor, WhitePointCalibration? whitePoint = null)
     {
@@ -195,8 +151,8 @@ public static class GradingEngine
 
     /// <summary>
     /// Fraction of SDR peak white left after reserving headroom for the
-    /// white-point matrix. A tint that needs a channel above 1 is implemented
-    /// by lowering the other channels, never by clipping at full white.
+    /// white-point matrix. A correction that needs a channel above 1 is
+    /// implemented by lowering the other channels, never by clipping at white.
     /// </summary>
     public static double WhitePointPeakScale(WhitePointCalibration balance)
     {
@@ -381,40 +337,6 @@ public static class GradingEngine
         return Math.Pow(value, PqM2);
     }
 
-    private static (double X, double Y) CctToXy(double kelvin)
-    {
-        // Blend the Planckian locus (below 4000 K) into the CIE daylight locus
-        // to avoid a visible jump at the hand-off.
-        var blend = SmoothStep((kelvin - 3700.0) / (4500.0 - 3700.0));
-        var (px, py) = PlanckianXy(kelvin);
-        var (dx, dy) = DaylightXy(kelvin);
-        return (px + (dx - px) * blend, py + (dy - py) * blend);
-    }
-
-    private static double SmoothStep(double t)
-    {
-        t = Math.Clamp(t, 0.0, 1.0);
-        return t * t * (3.0 - 2.0 * t);
-    }
-
-    private static (double X, double Y) PlanckianXy(double kelvin)
-    {
-        var t = Math.Clamp(kelvin, 1667.0, 10000.0);
-        var t2 = t * t;
-        var t3 = t2 * t;
-        var x = -0.2661239e9 / t3 - 0.2343580e6 / t2 + 0.8776956e3 / t + 0.179910;
-        double y;
-        if (t <= 2222.0)
-        {
-            y = -0.9549476 * x * x * x - 1.37418593 * x * x + 2.09137015 * x - 0.16748867;
-        }
-        else
-        {
-            y = 3.0817580 * x * x * x - 5.87338670 * x * x + 3.75112997 * x - 0.37001483;
-        }
-        return (x, y);
-    }
-
     internal static (double X, double Y) DaylightXy(double kelvin)
     {
         var t = Math.Clamp(kelvin, 4000.0, 25000.0);
@@ -431,44 +353,6 @@ public static class GradingEngine
         }
         var y = -3.000 * x * x + 2.870 * x - 0.275;
         return (x, y);
-    }
-
-    private static (double R, double G, double B) WhitePointRgb(double kelvin)
-    {
-        var (x, y) = CctToXy(kelvin);
-        var invY = 1.0 / Math.Max(y, 1e-6);
-        var xyzX = x * invY;
-        var xyzY = 1.0;
-        var xyzZ = (1.0 - x - y) * invY;
-        var r = XyzToSrgb[0, 0] * xyzX + XyzToSrgb[0, 1] * xyzY + XyzToSrgb[0, 2] * xyzZ;
-        var g = XyzToSrgb[1, 0] * xyzX + XyzToSrgb[1, 1] * xyzY + XyzToSrgb[1, 2] * xyzZ;
-        var b = XyzToSrgb[2, 0] * xyzX + XyzToSrgb[2, 1] * xyzY + XyzToSrgb[2, 2] * xyzZ;
-        return (r, g, b);
-    }
-
-    private static (double R, double G, double B) WhiteBalanceGains(AdjustmentParams p)
-    {
-        var kelvin = KelvinFromTemperatureSlider(p.Temperature);
-        var rgb = WhitePointRgb(kelvin);
-        var reference = WhitePointRgb(RefKelvin);
-        var r = rgb.R / reference.R;
-        var g = rgb.G / reference.G;
-        var b = rgb.B / reference.B;
-
-        var tint = Math.Clamp(p.Tint, -100, 100) / 100.0;
-        r *= 1.0 + 0.10 * tint;
-        g *= 1.0 - 0.25 * tint;
-        b *= 1.0 + 0.10 * tint;
-
-        // Keep neutral luminance constant while tinting.
-        var luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        if (luma > 1e-6)
-        {
-            r /= luma;
-            g /= luma;
-            b /= luma;
-        }
-        return (r, g, b);
     }
 
     private static double[,] BuildSaturationMatrix(double globalSat)
@@ -554,11 +438,10 @@ public static class GradingEngine
                 c._chromaProtection = balance.ChromaProtection / WhitePointCalibration.MaxChromaProtection;
             }
 
-            var (wr, wg, wb) = WhiteBalanceGains(p);
             var exposure = Math.Pow(2.0, Math.Clamp(p.Exposure, -2, 2));
-            c._gainR = (float)(wr * exposure);
-            c._gainG = (float)(wg * exposure);
-            c._gainB = (float)(wb * exposure);
+            c._gainR = (float)exposure;
+            c._gainG = (float)exposure;
+            c._gainB = (float)exposure;
 
             var contrast = Math.Clamp(p.Contrast, -100, 100) / 100.0;
             c._contrastExp = (float)(1.0 + contrast * 0.7);

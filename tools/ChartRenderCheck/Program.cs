@@ -1,8 +1,11 @@
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Lumen.App.Controls;
 using Lumen.App.ViewModels;
 using Lumen.Core.Grading;
@@ -17,6 +20,7 @@ internal static class Program
         Directory.CreateDirectory(output);
         var app = new Lumen.App.App();
         app.InitializeComponent();
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
         Render(new ColorCheckerChart(), 720, 405, Path.Combine(output, "colorchecker-720.png"));
         Render(new ColorCheckerChart(), 1440, 810, Path.Combine(output, "colorchecker-1440.png"));
@@ -35,6 +39,10 @@ internal static class Program
             RenderMainWindow(Path.Combine(output, "main-1380.png"), 1380, 880);
             RenderMainWindow(Path.Combine(output, "main-1900.png"), 1900, 1180);
             RenderMainWindow(Path.Combine(output, "main-whitepoint-1380.png"), 1380, 880, showWhitePointCard: true);
+        }
+        if (args.Contains("image"))
+        {
+            RenderImageComparison(output);
         }
         if (args.Contains("card"))
         {
@@ -131,7 +139,7 @@ internal static class Program
         var window = new Lumen.App.MainWindow();
         if (showWhitePointCard && window.DataContext is Lumen.App.ViewModels.MainViewModel vm)
         {
-            vm.TogglePreviewChart();
+            vm.SetPreviewMode(Lumen.App.ViewModels.PreviewPaneMode.WhitePoint);
         }
         window.Width = width;
         window.Height = height;
@@ -151,6 +159,129 @@ internal static class Program
         // not call ShutdownServices here: that would unload a hook belonging
         // to a separately running Lumen instance. Process exit cleans up this
         // in-process test model.
+    }
+
+    private static void RenderImageComparison(string output)
+    {
+        Console.WriteLine("image-compare: creating empty window");
+        var emptyWindow = new Lumen.App.MainWindow();
+        var emptyVm = (MainViewModel)emptyWindow.DataContext;
+        emptyVm.SetPreviewMode(PreviewPaneMode.ImageComparison);
+        RenderContent(emptyWindow, Path.Combine(output, "main-image-empty-1380.png"), 1380, 880);
+        Console.WriteLine("image-compare: empty window rendered");
+
+        var probe = Path.Combine(output, "image-comparison-probe.png");
+        CreateImageProbe(probe, 1280, 720);
+        var window = new Lumen.App.MainWindow();
+        var vm = (MainViewModel)window.DataContext;
+        Console.WriteLine("image-compare: loading probe");
+        var source = Lumen.App.Services.ImageComparisonSource.Load(probe);
+        vm.SetComparisonImage(source);
+        Console.WriteLine("image-compare: probe loaded; waiting for worker");
+        var until = DateTime.UtcNow + TimeSpan.FromSeconds(15);
+        while (ReferenceEquals(vm.ComparisonOriginalImage, vm.ComparisonFilteredImage) && DateTime.UtcNow < until)
+        {
+            PumpOnce();
+            Thread.Sleep(15);
+        }
+        if (ReferenceEquals(vm.ComparisonOriginalImage, vm.ComparisonFilteredImage))
+            throw new InvalidOperationException("Image comparison preview was not rendered by the worker.");
+        Console.WriteLine("image-compare: filtered preview is ready");
+        RenderContent(window, Path.Combine(output, "main-image-compare-1380.png"), 1380, 880);
+        Console.WriteLine("Image comparison screenshots rendered.");
+    }
+
+    private static void RenderContent(Window window, string path, int width, int height)
+    {
+        window.Width = width;
+        window.Height = height;
+        var content = (FrameworkElement)window.Content;
+        content.Width = width;
+        content.Height = height;
+        content.Measure(new Size(width, height));
+        content.Arrange(new Rect(0, 0, width, height));
+        content.UpdateLayout();
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(content);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
+    private static void PumpOnce()
+    {
+        var frame = new DispatcherFrame();
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var timer = new DispatcherTimer(DispatcherPriority.Send, dispatcher) { Interval = TimeSpan.FromMilliseconds(200) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { frame.Continue = false; }));
+        Dispatcher.PushFrame(frame);
+        timer.Stop();
+    }
+
+    private static void CreateImageProbe(string path, int width, int height)
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            var sky = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new GradientStop(Color.FromRgb(35, 68, 127), 0),
+                    new GradientStop(Color.FromRgb(245, 174, 116), 1),
+                }, new Point(0, 0), new Point(0.8, 1));
+            dc.DrawRectangle(sky, null, new Rect(0, 0, width, height));
+            var sun = new RadialGradientBrush(Color.FromRgb(255, 247, 194), Color.FromRgb(255, 157, 69));
+            dc.DrawEllipse(sun, null, new Point(width * 0.74, height * 0.29), width * 0.09, width * 0.09);
+
+            var rear = new SolidColorBrush(Color.FromRgb(43, 93, 105));
+            var rearGeo = new StreamGeometry();
+            using (var g = rearGeo.Open())
+            {
+                g.BeginFigure(new Point(0, height * 0.65), true, true);
+                g.LineTo(new Point(width * 0.19, height * 0.37), true, false);
+                g.LineTo(new Point(width * 0.33, height * 0.57), true, false);
+                g.LineTo(new Point(width * 0.50, height * 0.32), true, false);
+                g.LineTo(new Point(width * 0.73, height * 0.64), true, false);
+                g.LineTo(new Point(width, height * 0.43), true, false);
+                g.LineTo(new Point(width, height), true, false);
+                g.LineTo(new Point(0, height), true, false);
+            }
+            dc.DrawGeometry(rear, null, rearGeo);
+            var front = new StreamGeometry();
+            using (var g = front.Open())
+            {
+                g.BeginFigure(new Point(0, height * 0.76), true, true);
+                g.LineTo(new Point(width * 0.27, height * 0.52), true, false);
+                g.LineTo(new Point(width * 0.57, height * 0.79), true, false);
+                g.LineTo(new Point(width * 0.83, height * 0.56), true, false);
+                g.LineTo(new Point(width, height * 0.76), true, false);
+                g.LineTo(new Point(width, height), true, false);
+                g.LineTo(new Point(0, height), true, false);
+            }
+            dc.DrawGeometry(new SolidColorBrush(Color.FromRgb(26, 72, 67)), null, front);
+
+            var colors = new[]
+            {
+                Color.FromRgb(218, 77, 76), Color.FromRgb(238, 168, 61), Color.FromRgb(229, 212, 102),
+                Color.FromRgb(77, 178, 117), Color.FromRgb(72, 164, 210), Color.FromRgb(112, 98, 195),
+                Color.FromRgb(204, 113, 173), Color.FromRgb(238, 238, 238), Color.FromRgb(128, 128, 128),
+                Color.FromRgb(35, 35, 38),
+            };
+            for (var i = 0; i < colors.Length; i++)
+            {
+                var rect = new Rect(40 + i * 91, height - 82, 68, 50);
+                dc.DrawRoundedRectangle(new SolidColorBrush(colors[i]), null, rect, 7, 7);
+            }
+        }
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
     }
 
     private static void Render(FrameworkElement element, int width, int height, string path)

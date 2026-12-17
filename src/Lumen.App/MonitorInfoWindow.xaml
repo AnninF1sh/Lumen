@@ -320,11 +320,6 @@
                                 </Grid>
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <TextBlock Text="风格色温 / 色调" Style="{StaticResource InfoLabelStyle}" />
-                                    <TextBlock Grid.Column="1" Text="{Binding TempTintText}" Style="{StaticResource InfoValueStyle}" />
-                                </Grid>
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="108" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                     <TextBlock Text="白点目标" Style="{StaticResource InfoLabelStyle}" />
                                     <TextBlock Grid.Column="1" Text="{Binding WhitePointTargetText}" Style="{StaticResource InfoValueStyle}" />
                                 </Grid>

@@ -61,7 +61,7 @@ internal static unsafe class Program
                     double D(string name) => pp.TryGetProperty(name, out var v) ? v.GetDouble() : 0;
                     var p = new AdjustmentParams
                     {
-                        Temperature = D("Temperature"), Tint = D("Tint"), Exposure = D("Exposure"),
+                    Exposure = D("Exposure"),
                         Contrast = D("Contrast"), Hue = D("Hue"), Saturation = D("Saturation"),
                     };
                     static double[] A(System.Text.Json.JsonElement paramsElement, string name, int count)
@@ -91,7 +91,7 @@ internal static unsafe class Program
                     var hdrWhite = ReadWhitePoint(m, "HdrWhitePoint");
                     expected[mi * 2] = GradingEngine.BuildLut(p, LutFlavor.Sdr, sdrWhite);
                     expected[mi * 2 + 1] = GradingEngine.BuildLut(p, LutFlavor.Hdr, hdrWhite);
-                    Console.WriteLine($"settings monitor{mi}: {m.GetProperty("FriendlyName").GetString()} temp={p.Temperature} contrast={p.Contrast} " +
+                    Console.WriteLine($"settings monitor{mi}: {m.GetProperty("FriendlyName").GetString()} exposure={p.Exposure} contrast={p.Contrast} " +
                                       $"SDR wp=({sdrWhite.DeltaU:+0.0000;-0.0000},{sdrWhite.DeltaV:+0.0000;-0.0000},protect {sdrWhite.ChromaProtection}) " +
                                       $"HDR wp=({hdrWhite.DeltaU:+0.0000;-0.0000},{hdrWhite.DeltaV:+0.0000;-0.0000},protect {hdrWhite.ChromaProtection})");
                     mi++;

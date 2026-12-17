@@ -16,8 +16,16 @@ using Lumen.Core.Models;
 using Lumen.Core.Rendering;
 using Lumen.Core.Services;
 using Lumen.App.Diagnostics;
+using Lumen.App.Services;
 
 namespace Lumen.App.ViewModels;
+
+public enum PreviewPaneMode
+{
+    ColorChecker,
+    WhitePoint,
+    ImageComparison,
+}
 
 public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
@@ -40,7 +48,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private volatile bool _engineConnected;
     private volatile bool _busy;
     private volatile bool _compareActive;
-    private bool _showWhitePointPreview;
+    private PreviewPaneMode _previewPaneMode = PreviewPaneMode.ColorChecker;
+    private volatile ImageComparisonSource? _comparisonImage;
+    private ImageSource? _comparisonOriginalImage;
+    private ImageSource? _comparisonFilteredImage;
+    private string? _imageComparisonError;
+    private bool _imagePreviewWindowActive;
+    private long _lastImagePreviewRenderTicks;
+    private int _imageRenderWakeupScheduled;
     private bool _initialized;
     private volatile bool _disposed;
     private bool _checkingEngine;
@@ -97,6 +112,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             _selectedMonitor = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasSelection));
+            OnPropertyChanged(nameof(PreviewCaption));
+            if (_previewPaneMode == PreviewPaneMode.ImageComparison) ScheduleWork();
             ScheduleSave();
         }
     }
@@ -128,29 +145,146 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public bool ShowWhitePointCardPreview
+    public PreviewPaneMode PreviewPaneMode => _previewPaneMode;
+
+    public bool IsColorCheckerPreview => _previewPaneMode == PreviewPaneMode.ColorChecker;
+    public bool IsWhitePointPreview => _previewPaneMode == PreviewPaneMode.WhitePoint;
+    public bool IsImageComparisonPreview => _previewPaneMode == PreviewPaneMode.ImageComparison;
+    public bool ShowWhitePointCardPreview => IsWhitePointPreview;
+    public bool ShowColorCheckerPreview => IsColorCheckerPreview;
+    public bool ShowImageComparisonPreview => IsImageComparisonPreview;
+    public bool ShowChartPreview => !IsImageComparisonPreview;
+    public bool ShowHoldCompareButton => !IsImageComparisonPreview;
+    public bool ShowImageEmptyState => IsImageComparisonPreview && _comparisonImage is null;
+    public bool HasComparisonImage => _comparisonImage is not null;
+    public ImageSource? ComparisonOriginalImage => _comparisonOriginalImage;
+    public ImageSource? ComparisonFilteredImage => _comparisonFilteredImage;
+    public string? ImageComparisonError => _imageComparisonError;
+    public bool HasImageComparisonError => !string.IsNullOrEmpty(_imageComparisonError);
+
+    private bool ImageComparisonBypassActive =>
+        _previewPaneMode == PreviewPaneMode.ImageComparison && _comparisonImage is not null &&
+        _imagePreviewWindowActive;
+
+    /// <summary>
+    /// While an image is shown, the software-graded preview must not also pass
+    /// through the live DWM LUT. Bypass only while the app is active; returning
+    /// to other apps immediately restores the normal screen calibration.
+    /// </summary>
+    public void SetImagePreviewWindowActive(bool active)
     {
-        get => _showWhitePointPreview;
-        private set
+        if (_imagePreviewWindowActive == active) return;
+        _imagePreviewWindowActive = active;
+        OnPropertyChanged(nameof(FilterStateText));
+        UpdateEngineStatus();
+        PublishCurrent();
+    }
+
+    public string PreviewCaption => _previewPaneMode switch
+    {
+        PreviewPaneMode.WhitePoint => "白点目视卡 · D65 中性基准",
+        PreviewPaneMode.ImageComparison when _comparisonImage is not null =>
+            $"图片对比 · {_comparisonImage.FileName} · SDR 模拟",
+        PreviewPaneMode.ImageComparison => "图片对比 · 本机图片不上传",
+        _ => "ColorChecker 24 · sRGB 参考",
+    };
+
+    public void SetPreviewMode(PreviewPaneMode mode)
+    {
+        if (_previewPaneMode == mode) return;
+        _previewPaneMode = mode;
+        if (mode != PreviewPaneMode.ImageComparison) ClearImageComparisonError();
+        OnPropertyChanged(nameof(PreviewPaneMode));
+        OnPropertyChanged(nameof(IsColorCheckerPreview));
+        OnPropertyChanged(nameof(IsWhitePointPreview));
+        OnPropertyChanged(nameof(IsImageComparisonPreview));
+        OnPropertyChanged(nameof(ShowWhitePointCardPreview));
+        OnPropertyChanged(nameof(ShowColorCheckerPreview));
+        OnPropertyChanged(nameof(ShowImageComparisonPreview));
+        OnPropertyChanged(nameof(ShowChartPreview));
+        OnPropertyChanged(nameof(ShowHoldCompareButton));
+        OnPropertyChanged(nameof(ShowImageEmptyState));
+        OnPropertyChanged(nameof(PreviewCaption));
+        OnPropertyChanged(nameof(FilterStateText));
+        UpdateEngineStatus();
+        PublishCurrent();
+        ScheduleWork();
+    }
+
+    public async Task<bool> LoadComparisonImageAsync(string path)
+    {
+        _imageComparisonError = null;
+        OnPropertyChanged(nameof(ImageComparisonError));
+        OnPropertyChanged(nameof(HasImageComparisonError));
+        try
         {
-            if (_showWhitePointPreview == value) return;
-            _showWhitePointPreview = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(ShowColorCheckerPreview));
-            OnPropertyChanged(nameof(PreviewToggleLabel));
-            OnPropertyChanged(nameof(PreviewCaption));
+            var source = await ImageComparisonSource.LoadAsync(path);
+            if (_disposed) return false;
+            SetComparisonImage(source);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _imageComparisonError = "无法读取图片：" + ex.Message;
+            OnPropertyChanged(nameof(ImageComparisonError));
+            OnPropertyChanged(nameof(HasImageComparisonError));
+            AppLog.Write("Image comparison load failed: " + ex);
+            return false;
         }
     }
 
-    public bool ShowColorCheckerPreview => !_showWhitePointPreview;
-    public string PreviewToggleLabel => _showWhitePointPreview ? "返回 ColorChecker 24" : "切到白点目视卡";
-    public string PreviewCaption => _showWhitePointPreview
-        ? "白点目视卡 · D65 中性基准"
-        : "ColorChecker 24 · sRGB 参考";
-
-    public void TogglePreviewChart()
+    /// <summary>
+    /// Installs an already-decoded in-memory image. Kept separate from file I/O
+    /// so diagnostics can verify the comparison view without a dialog.
+    /// </summary>
+    public void SetComparisonImage(ImageComparisonSource source)
     {
-        ShowWhitePointCardPreview = !_showWhitePointPreview;
+        if (_disposed) return;
+        _comparisonImage = source;
+        _comparisonOriginalImage = source.OriginalBitmap;
+        _comparisonFilteredImage = source.OriginalBitmap;
+        _lastImagePreviewRenderTicks = 0;
+        OnPropertyChanged(nameof(ComparisonOriginalImage));
+        OnPropertyChanged(nameof(ComparisonFilteredImage));
+        OnPropertyChanged(nameof(HasComparisonImage));
+        OnPropertyChanged(nameof(ShowImageEmptyState));
+        OnPropertyChanged(nameof(PreviewCaption));
+        AppLog.Write($"Image comparison loaded: {source.FileName}, {source.Width}x{source.Height}");
+        SetPreviewMode(PreviewPaneMode.ImageComparison);
+        if (_previewPaneMode == PreviewPaneMode.ImageComparison)
+        {
+            OnPropertyChanged(nameof(FilterStateText));
+            UpdateEngineStatus();
+            PublishCurrent();
+        }
+        ScheduleWork();
+    }
+
+    public void ClearComparisonImage()
+    {
+        if (_comparisonImage is null) return;
+        _comparisonImage = null;
+        _comparisonOriginalImage = null;
+        _comparisonFilteredImage = null;
+        _imageComparisonError = null;
+        OnPropertyChanged(nameof(ComparisonOriginalImage));
+        OnPropertyChanged(nameof(ComparisonFilteredImage));
+        OnPropertyChanged(nameof(HasComparisonImage));
+        OnPropertyChanged(nameof(ShowImageEmptyState));
+        OnPropertyChanged(nameof(PreviewCaption));
+        OnPropertyChanged(nameof(ImageComparisonError));
+        OnPropertyChanged(nameof(HasImageComparisonError));
+        OnPropertyChanged(nameof(FilterStateText));
+        UpdateEngineStatus();
+        PublishCurrent();
+    }
+
+    public void ClearImageComparisonError()
+    {
+        if (_imageComparisonError is null) return;
+        _imageComparisonError = null;
+        OnPropertyChanged(nameof(ImageComparisonError));
+        OnPropertyChanged(nameof(HasImageComparisonError));
     }
 
     public bool IsBusy
@@ -168,7 +302,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public bool CanToggle => !_busy;
 
-    public string FilterStateText => FilterEnabled ? "已启用" : "未启用";
+    public string FilterStateText => FilterEnabled
+        ? ImageComparisonBypassActive ? "对比暂挂" : "已启用"
+        : "未启用";
 
     public string EngineStatus
     {
@@ -434,6 +570,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         {
             text = "正在接入滤镜内核…";
         }
+        else if (_filterEnabled && _engineConnected && ImageComparisonBypassActive)
+        {
+            text = "图片对比 · 实时滤镜暂挂";
+        }
         else if (_filterEnabled && _engineConnected)
         {
             text = "滤镜已启用 · DWM 已连接";
@@ -588,7 +728,61 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             vm.ProcessedRevision = revision;
         }
 
+        RenderComparisonPreview();
         PublishCurrent();
+    }
+
+    private void RenderComparisonPreview()
+    {
+        var image = _comparisonImage;
+        if (_previewPaneMode != PreviewPaneMode.ImageComparison || image is null) return;
+        var monitor = _selectedMonitor;
+        var lut = monitor?.SdrLut;
+        if (lut is null) return;
+
+        // A slider drag can produce many revisions per second. The preview is
+        // illustrative and expensive, so render at most about 12 frames/s and
+        // coalesce the intermediate revisions into one delayed worker wakeup.
+        var now = Environment.TickCount64;
+        if (now - _lastImagePreviewRenderTicks < 80)
+        {
+            if (Interlocked.Exchange(ref _imageRenderWakeupScheduled, 1) == 0)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try { await Task.Delay(90, _cts.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _imageRenderWakeupScheduled, 0);
+                        if (!_disposed) ScheduleWork();
+                    }
+                });
+            }
+            return;
+        }
+        _lastImagePreviewRenderTicks = now;
+
+        byte[] filtered;
+        try
+        {
+            filtered = ImagePreviewRenderer.Render(image.Bgra, image.Width, image.Height, lut);
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("Image preview render failed: " + ex);
+            return;
+        }
+        var bitmap = ImageComparisonSource.ToBitmapSource(filtered, image.Width, image.Height);
+        _dispatcher.BeginInvoke(new Action(() =>
+        {
+            // Ignore a late result if the user has replaced the image or moved
+            // to another monitor/revision in the meantime.
+            if (!ReferenceEquals(_comparisonImage, image)) return;
+            if (!ReferenceEquals(_selectedMonitor?.SdrLut, lut)) return;
+            _comparisonFilteredImage = bitmap;
+            OnPropertyChanged(nameof(ComparisonFilteredImage));
+        }));
     }
 
     private void PublishCurrent()
@@ -601,7 +795,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
                 var monitors = Volatile.Read(ref _monitorSnapshot);
                 if (monitors.Length == 0) return;
                 var states = new List<MonitorPublishState>(monitors.Length);
-                var compare = _compareActive;
+                // While an uploaded image is being compared, show both sides
+                // without an extra DWM pass over the preview itself. The chart
+                // modes keep the normal live-filter path.
+                var compare = _compareActive || ImageComparisonBypassActive;
                 var identitySdr = compare ? GradingEngine.BuildIdentityLut(LutFlavor.Sdr) : null;
                 var identityHdr = compare ? GradingEngine.BuildIdentityLut(LutFlavor.Hdr) : null;
                 foreach (var vm in monitors)

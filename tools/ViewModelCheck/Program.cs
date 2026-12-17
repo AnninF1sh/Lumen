@@ -24,7 +24,10 @@ internal static class Program
             RefreshRate = 120,
             IsHdr = false,
         };
-        var parameters = new AdjustmentParams { Temperature = 12, Tint = 8 };
+        var parameters = new AdjustmentParams { Exposure = 0.12, Saturation = 8 };
+        Check(typeof(AdjustmentParams).GetProperty("Temperature") == null &&
+              typeof(AdjustmentParams).GetProperty("Tint") == null,
+            "creative temperature/tint parameters are removed from the grading model");
         var sdr = new WhitePointCalibration();
         var hdr = new WhitePointCalibration();
         var changes = 0;
@@ -33,8 +36,8 @@ internal static class Program
         Check(vm.WhitePointStatus.Contains("D65") && vm.WhitePointStatus.Contains("未调整"), "initial status says D65 and unadjusted");
         Check(vm.WhitePointPeakText.Contains("不改变"), "identity explains no visual change");
 
-        var originalTemp = vm.Temperature;
-        var originalTint = vm.Tint;
+        var originalExposure = vm.Exposure;
+        var originalSaturation = vm.Saturation;
         vm.WhitePointDeltaU = 0.006;
         vm.WhitePointDeltaV = -0.0045;
         vm.ChromaProtection = 40;
@@ -42,11 +45,12 @@ internal static class Program
         Check(Math.Abs(sdr.DeltaU - 0.006) < 1e-12 && Math.Abs(sdr.DeltaV + 0.0045) < 1e-12 && sdr.ChromaProtection == 40,
             "SDR calibration values assigned");
         Check(hdr.IsIdentity && hdr.ChromaProtection == 0, "HDR calibration is independent");
-        Check(vm.Temperature == originalTemp && vm.Tint == originalTint, "white point does not mutate creative parameters");
+        Check(vm.Exposure == originalExposure && vm.Saturation == originalSaturation,
+            "white point does not mutate creative parameters");
         Check(vm.WhitePointStatus.Contains("目视微调") && vm.WhitePointStatus.Contains("未测量"), "modified status is honestly labelled");
         Check(vm.WhitePointPeakText.Contains("满白峰值保留") && vm.WhitePointPeakText.Contains("%"), "peak retention is reported");
 
-        vm.ApplyParams(new AdjustmentParams { Temperature = -20, Exposure = 0.5 }, "test preset");
+        vm.ApplyParams(new AdjustmentParams { Saturation = -20, Exposure = 0.5 }, "test preset");
         Check(Math.Abs(vm.WhitePointDeltaU - 0.006) < 1e-12 && vm.ChromaProtection == 40,
             "applying a creative preset leaves white point calibration untouched");
         vm.Reset();
